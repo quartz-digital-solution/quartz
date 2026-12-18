@@ -48,3 +48,29 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 
+
+# Document assets and unused legacy portfolio illustrations are not for search indexing.
+/asset/img/pdf/*
+  X-Robots-Tag: noindex, noimageindex
+
+/asset/img/bussines.webp
+  X-Robots-Tag: noindex, noimageindex
+
+/asset/img/menu.webp
+  X-Robots-Tag: noindex, noimageindex
+
+/asset/img/restaurant.webp
+  X-Robots-Tag: noindex, noimageindex
+
+/asset/img/professional-web-application-ui.webp
+  X-Robots-Tag: noindex, noimageindex
+
+/asset/img/kerala-business-website-design.webp
+  X-Robots-Tag: noindex, noimageindex
+
+/asset/img/shop-ordering-website-design.webp
+  X-Robots-Tag: noindex, noimageindex
+
+/asset/img/logo/quartz-report.jpg
+  X-Robots-Tag: noindex, noimageindex
+
