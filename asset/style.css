@@ -250,3 +250,22 @@ button,input,textarea{font:inherit}
 .project-card.portfolio-link::after{background:linear-gradient(to top,rgba(0,0,0,.92) 0%,rgba(0,0,0,.7) 22%,transparent 34%);pointer-events:none}
 .project-card.portfolio-link .portfolio-domain{display:block;color:var(--muted);font-size:11px;letter-spacing:0;margin-top:8px}
 .project-card.portfolio-link:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
+
+/* Footer information and founder portrait only — original visual theme preserved. */
+.footer-grid.footer-rich{grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr) minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,3vw,45px)}
+.footer-rich .footer-brand,.footer-rich .footer-column{min-width:0}
+.footer-company-name{display:block;color:var(--text);font-size:16px;margin:0 0 9px;font-weight:700}
+.footer-address{font-size:13px;line-height:1.7;color:var(--muted);font-style:normal;margin-top:15px}
+.footer-rich .footer-column>span:first-child{color:#f1f1f2;letter-spacing:.08em;font-size:11px;margin-bottom:8px}
+.footer-rich .footer-column a{overflow-wrap:anywhere;line-height:1.5}
+.footer-rich .footer-areas{font-size:12px;font-weight:400;letter-spacing:0;line-height:1.65;color:var(--muted);margin-top:6px}
+.founder-hero-inner{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:0 clamp(24px,4vw,55px);align-items:center}
+.founder-hero-inner .breadcrumbs{grid-column:1/-1}
+.founder-hero-text{min-width:0}
+.founder-hero-text h1{font-size:clamp(38px,5vw,67px)}
+.founder-portrait{min-width:0;border-radius:26px;border:1px solid var(--line);background:#0b0b0c;overflow:hidden;margin:0}
+.founder-portrait img{display:block;width:100%;height:auto;object-fit:contain}
+.founder-portrait figcaption{color:var(--muted);font-size:12px;padding:15px 17px}
+@media(max-width:1000px){.footer-grid.footer-rich{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:35px}}
+@media(max-width:760px){.founder-hero-inner{grid-template-columns:1fr;gap:24px}.founder-hero-inner .breadcrumbs{margin:0}.founder-portrait{max-width:560px}}
+@media(max-width:600px){.footer-grid.footer-rich{grid-template-columns:1fr;gap:32px}.founder-portrait{border-radius:20px}}

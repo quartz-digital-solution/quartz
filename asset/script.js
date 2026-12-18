@@ -122,13 +122,11 @@ if (enquiryForm) enquiryForm.addEventListener('submit', async event => {
     const payload = {
         name: document.getElementById('name').value.trim(),
         phone: document.getElementById('phone').value.trim(),
-        project: document.getElementById('project').value.trim(),
-        message: document.getElementById('message').value.trim(),
         company_url: document.getElementById('company_url').value,
         turnstile_token: enquiryTurnstileToken
     };
-    if (!payload.project && !payload.message) {
-        status.textContent = 'Please describe your project before sending.';
+    if (payload.name.length < 2 || !/^\+?[0-9()\- .]{7,32}$/.test(payload.phone) || payload.phone.replace(/\D/g, '').length < 7) {
+        status.textContent = 'Please enter your name and a valid phone number.';
         status.className = 'enquiry-status error';
         return;
     }

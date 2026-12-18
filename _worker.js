@@ -344,7 +344,7 @@ async function publicApi(req,env,url) {
     if(Boolean(env.TURNSTILE_SITE_KEY)!==Boolean(env.TURNSTILE_SECRET_KEY))return error('Enquiry verification is not configured correctly. Contact the site administrator.',503);
     if(!(await verifyTurnstile(b.turnstile_token,req,env,url.hostname)))return error('Security verification failed. Please refresh and retry.',403);
     const name=norm(b.name,120),phone=norm(b.phone,32),project=norm(b.project,180),message=norm(b.message,3500);
-    if(name.length<2 || !validCareerPhone(phone) || !(project||message)) return error('Please enter your name, valid phone number and project details.');
+    if(name.length<2 || !validCareerPhone(phone)) return error('Please enter your name and a valid phone number.');
     await ensureEnquiries(env);
     const ip=await ipHash(req,env);
     const hit=await first(env.DB,'SELECT COUNT(*) AS n FROM enquiries WHERE ip_hash=? AND created_at>=?',ip,new Date(Date.now()-15*60000).toISOString());
@@ -760,7 +760,7 @@ export default {async fetch(req,env) {
       if(url.pathname==='/sitemap.xml') {
         // Static Quartz marketing pages only; no customer-site publishing or SEO engine.
         const paths=['/','/sabith-salah-kp/','/services/website-development/','/services/web-app-development/','/services/ecommerce-development/','/services/ui-ux-design/','/services/seo-performance/','/services/website-for-shops/','/services/business-websites/','/services/local-seo-websites/','/locations/kerala/','/locations/malappuram/','/locations/calicut/','/careers/','/careers/remote-telecalling-executive/','/careers/remote-business-development-executive/','/careers/remote-web-developer/'];
-        return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(s=>`<url><loc>${BASE+s}</loc></url>`).join('')+'</urlset>',{headers:{'Content-Type':'application/xml; charset=UTF-8','Cache-Control':'public,max-age=3600'}});
+        return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+paths.map(s=>`<url><loc>${BASE+s}</loc>${s==='/sabith-salah-kp/'?`<image:image><image:loc>${BASE}/asset/img/sabith-salah-kp-founder-quartz-web-solutions.webp</image:loc></image:image>`:''}</url>`).join('')+'</urlset>',{headers:{'Content-Type':'application/xml; charset=UTF-8','Cache-Control':'public,max-age=3600'}});
       }
       // Retire the old published per-client slugs and directory (do not intercept Quartz's own static routes).
       const r=await env.ASSETS.fetch(req);
