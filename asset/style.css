@@ -243,3 +243,10 @@ button,input,textarea{font:inherit}
 #contact{scroll-margin-top:105px}
 .mobile-start-project{color:#fff!important;background:#ff1738;border-radius:12px;margin:9px 5%;padding:13px 16px!important;text-align:center;font-weight:650}
 @media(max-width:600px){#contact{scroll-margin-top:76px}}
+
+/* Portfolio screenshots only: retain the existing card layout and keep the entire screenshots visible. */
+.project-card.portfolio-link{display:block;text-decoration:none;color:var(--text);cursor:pointer}
+.project-card.portfolio-link img{height:calc(100% - 128px);object-fit:contain;object-position:center;filter:none}
+.project-card.portfolio-link::after{background:linear-gradient(to top,rgba(0,0,0,.92) 0%,rgba(0,0,0,.7) 22%,transparent 34%);pointer-events:none}
+.project-card.portfolio-link .portfolio-domain{display:block;color:var(--muted);font-size:11px;letter-spacing:0;margin-top:8px}
+.project-card.portfolio-link:focus-visible{outline:2px solid var(--primary);outline-offset:4px}

@@ -11,7 +11,7 @@ let toastTimeout;
 function toast(text,bad=false){const e=$('#toast');e.textContent=text;e.classList.add('show');e.classList.toggle('bad',bad);clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>e.classList.remove('show'),6000)}
 async function api(url,options={}){let r;try{r=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})}})}catch{throw Error('Network connection failed. Try again.')}let d=await r.json().catch(()=>({}));if(!r.ok){if(r.status===401){$('#app').classList.add('hidden');$('#loginPage').classList.remove('hidden')}throw Error(d.error||`Server error (${r.status})`)}return d}
 const payload=v=>({method:'POST',body:JSON.stringify(v)});
-function setView(view){state.view=view;$$('.view').forEach(el=>el.classList.toggle('hidden',el.id!==view+'View'));$$('[data-view]').forEach(el=>el.classList.toggle('active',el.classList.contains('nav-item')&&el.dataset.view===view));$('#sidebar').classList.remove('open');if(view==='enquiries')loadEnquiries();if(view==='clients')loadClients();if(view==='careers')loadCareers();if(view==='employees')loadEmployees();if(view==='overview')loadSummary();window.scrollTo({top:0,behavior:'instant'})}
+function setView(view){state.view=view;$$('.view').forEach(el=>el.classList.toggle('hidden',el.id!==view+'View'));$$('[data-view]').forEach(el=>el.classList.toggle('active',el.classList.contains('nav-item')&&el.dataset.view===view));$('#sidebar').classList.remove('open');if(view==='enquiries')loadEnquiries();if(view==='clients')loadClients();if(view==='careers')loadCareers();if(view==='employees')loadEmployees();if(view==='overview')loadSummary();if(view==='paymentAnalytics')loadPaymentAnalytics();window.scrollTo({top:0,behavior:'instant'})}
 async function loadSummary(){try{const d=await api('/api/admin/summary');$('#statClients').textContent=d.client_count;$('#statNew').textContent=d.new_enquiry_count;$('#statPayments').textContent=fmtMoney(d.net_total_paise);$('#statCareers').textContent=d.application_count||0;$('#careerCountBadge').textContent=d.new_application_count||0;$('#newCountBadge').textContent=d.new_enquiry_count}catch(e){toast(e.message,true)}}
 async function loadEnquiries(){try{const d=await api('/api/admin/enquiries?status='+state.enquiryTab);state.enquiries=d.enquiries;renderEnquiries();loadSummaryBadge()}catch(e){toast(e.message,true)}}
 async function loadSummaryBadge(){try{const d=await api('/api/admin/summary');$('#newCountBadge').textContent=d.new_enquiry_count;$('#careerCountBadge').textContent=d.new_application_count||0;}catch{}}
@@ -158,3 +158,60 @@ $('#accessList').addEventListener('click',async e=>{const b=e.target.closest('bu
  else if(b.dataset.accessRemove){if(!confirm('Remove this saved client website login?'))return;try{await api(`/api/admin/clients/${state.client.id}/access/${b.dataset.accessRemove}`,{method:'DELETE'});clearAccessForm();await loadAccess(state.client.id);toast('Access record removed.')}catch(ex){toast(ex.message,true)}}
 });
 (async()=>{try{await api('/api/admin/me');$('#loginPage').classList.add('hidden');$('#app').classList.remove('hidden');setView('overview');loadSummaryBadge()}catch{$('#loginPage').classList.remove('hidden')}})();
+
+// Monthly payment analysis, based only on authenticated server-side ledger aggregates.
+let paymentMonths=[], reportRows=[], reportYear='', paymentLoadId=0;
+const indianMonth=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit'});
+const monthKey=()=>{const p=indianMonth.formatToParts(new Date());return p.find(x=>x.type==='year').value+'-'+p.find(x=>x.type==='month').value};
+const monthLabel=k=>new Intl.DateTimeFormat('en-IN',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(k+'-01T00:00:00Z'));
+const emptyMonth=month=>({month,received_paise:0,deductions_paise:0,net_paise:0,entry_count:0,receipt_count:0,deduction_count:0,client_count:0});
+function netChange(a,b){if(!b)return '—';const diff=a.net_paise-b.net_paise;return (diff>0?'+':'')+fmtMoney(diff)+(b.net_paise>0?' ('+(diff>=0?'+':'')+(diff/b.net_paise*100).toFixed(1)+'%)':'');}
+async function loadPaymentAnalytics(){
+ const id=++paymentLoadId;
+ $('#analyticsStatus').textContent='Loading payment ledger…';$('#analyticsReport').classList.add('hidden');$('#paymentCSV').disabled=true;
+ try{
+  const d=await api('/api/admin/payments/monthly');if(id!==paymentLoadId)return;
+  if(!Array.isArray(d.months)||d.months.some(x=>!/^\d{4}-\d{2}$/.test(x.month)))throw Error('Payment dates could not be grouped. Check ledger dates.');
+  paymentMonths=d.months;
+  const current=monthKey().slice(0,4), years=[...new Set([current,...paymentMonths.map(x=>x.month.slice(0,4))])].sort().reverse();
+  const prev=$('#analysisYear').value;$('#analysisYear').replaceChildren(...years.map(y=>new Option(y,y)));
+  $('#analysisYear').value=years.includes(prev)?prev:current;renderPaymentAnalytics();
+ }catch(e){if(id!==paymentLoadId)return;$('#analyticsStatus').textContent=e.message;toast(e.message,true);}
+}
+function renderPaymentAnalytics(){
+ reportYear=$('#analysisYear').value;if(!reportYear)return;
+ const current=monthKey(),map=new Map(paymentMonths.map(x=>[x.month,x]));
+ const endMonth=reportYear===current.slice(0,4)?Math.max(Number(current.slice(5)),...paymentMonths.filter(x=>x.month.startsWith(reportYear+'-')).map(x=>Number(x.month.slice(5)))):12;
+ reportRows=Array.from({length:endMonth},(_,i)=>{const key=reportYear+'-'+String(i+1).padStart(2,'0');return {...emptyMonth(key),...map.get(key)}});
+ const totals=reportRows.reduce((t,r)=>{for(const k of ['received_paise','deductions_paise','net_paise','entry_count','receipt_count','deduction_count'])t[k]+=Number(r[k])||0;return t},emptyMonth('total'));
+ const texts={analyticsNet:fmtMoney(totals.net_paise),analyticsGross:fmtMoney(totals.received_paise),analyticsDeductions:fmtMoney(totals.deductions_paise),analyticsAverage:fmtMoney(totals.net_paise/reportRows.length),analyticsAvgBasis:'Net ÷ '+reportRows.length+' calendar months',analyticsCount:String(totals.entry_count),analyticsCountSplit:totals.receipt_count+' positive · '+totals.deduction_count+' negative',analyticsAverageReceipt:totals.receipt_count?fmtMoney(totals.received_paise/totals.receipt_count):'—'};
+ const best=reportRows.reduce((a,b)=>b.net_paise>a.net_paise?b:a),worst=reportRows.reduce((a,b)=>b.net_paise<a.net_paise?b:a);const latest=reportRows.at(-1),last=latest.month.slice(5)==='01'?map.get((Number(reportYear)-1)+'-12')||emptyMonth((Number(reportYear)-1)+'-12'):reportRows.at(-2);
+ texts.analyticsBest=totals.entry_count?monthLabel(best.month)+' · '+fmtMoney(best.net_paise):'—';texts.analyticsWorst=totals.entry_count?monthLabel(worst.month)+' · '+fmtMoney(worst.net_paise):'—';texts.analyticsChange=netChange(latest,last);
+ for(const[k,v]of Object.entries(texts))$('#'+k).textContent=v;
+ $('#paymentAnalyticsRows').innerHTML=reportRows.map((r,i)=>{const previous=i?reportRows[i-1]:map.get((Number(reportYear)-1)+'-12')||emptyMonth('');return '<tr><td><strong>'+monthLabel(r.month)+'</strong>'+(r.month===current?' <small class="subtle">(partial)</small>':'')+'</td><td>'+fmtMoney(r.received_paise)+'</td><td>'+fmtMoney(r.deductions_paise)+'</td><td class="money '+(r.net_paise<0?'negative':'')+'">'+fmtMoney(r.net_paise)+'</td><td>'+r.entry_count+'</td><td>'+r.client_count+'</td><td>'+(r.receipt_count?fmtMoney(r.received_paise/r.receipt_count):'—')+'</td><td>'+netChange(r,previous)+'</td></tr>'}).join('');
+ $('#paymentAnalyticsTotal').innerHTML='<tr><th>Total</th><th>'+fmtMoney(totals.received_paise)+'</th><th>'+fmtMoney(totals.deductions_paise)+'</th><th>'+fmtMoney(totals.net_paise)+'</th><th>'+totals.entry_count+'</th><th>—</th><th>'+(totals.receipt_count?fmtMoney(totals.received_paise/totals.receipt_count):'—')+'</th><th>—</th></tr>';
+ $('#analyticsStatus').textContent=totals.entry_count?'':'No non-voided payments recorded for this year.';
+ $('#analyticsReport').classList.remove('hidden');$('#paymentCSV').disabled=false;drawPaymentChart();
+}
+function drawPaymentChart(){
+ const c=$('#paymentsChart');if(!reportRows.length||c.closest('.hidden'))return;
+ const width=c.clientWidth,height=285;if(!width)return;
+ const dpr=Math.min(window.devicePixelRatio||1,2);c.width=Math.round(width*dpr);c.height=height*dpr;const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
+ const left=78,right=10,top=20,bottom=37,plotH=height-top-bottom,plotW=Math.max(1,width-left-right);
+ const values=reportRows.map(r=>r.net_paise/100),lo=Math.min(0,...values),hi=Math.max(0,...values);
+ const range=hi-lo||1,step=Math.pow(10,Math.floor(Math.log10(range/4)))*([1,2,5,10].find(n=>n*Math.pow(10,Math.floor(Math.log10(range/4)))>=range/4)||10);
+ const min=Math.floor(lo/step)*step,max=Math.max(min+step,Math.ceil(hi/step)*step);
+ const y=v=>top+(max-v)/(max-min)*plotH;
+ ctx.font='11px system-ui';ctx.textBaseline='middle';ctx.textAlign='right';
+ for(let v=min;v<=max+step*0.01;v+=step){ctx.strokeStyle=Math.abs(v)<step/100?'#88909d':'#30343e';ctx.beginPath();ctx.moveTo(left,y(v));ctx.lineTo(width-right,y(v));ctx.stroke();ctx.fillStyle='#a8aeb9';ctx.fillText(new Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1}).format(v),left-9,y(v));}
+ const slot=plotW/reportRows.length,bar=Math.max(3,Math.min(45,slot*.58));ctx.textAlign='center';
+ values.forEach((v,i)=>{const x=left+slot*(i+.5);ctx.fillStyle=v<0?'#ff7180':'#54c998';if(v!==0)ctx.fillRect(x-bar/2,Math.min(y(v),y(0)),bar,Math.max(1,Math.abs(y(v)-y(0))));else{ctx.fillStyle='#737b86';ctx.fillRect(x-bar/2,y(0)-1,bar,2)}ctx.fillStyle='#a8aeb9';if(width>500||i%2===0||i===values.length-1)ctx.fillText(monthLabel(reportRows[i].month).split(' ')[0],x,height-15)});
+}
+$('#analysisYear').addEventListener('change',renderPaymentAnalytics);
+$('#paymentRefresh').addEventListener('click',loadPaymentAnalytics);
+window.addEventListener('resize',drawPaymentChart);
+$('#paymentCSV').addEventListener('click',()=>{
+ const headings=['Month','Received INR','Deductions INR','Net INR','Entries','Positive entries','Negative entries','Distinct clients','Average positive receipt INR'];
+ const rows=reportRows.map(r=>[r.month,(r.received_paise/100).toFixed(2),(r.deductions_paise/100).toFixed(2),(r.net_paise/100).toFixed(2),r.entry_count,r.receipt_count,r.deduction_count,r.client_count,r.receipt_count?(r.received_paise/r.receipt_count/100).toFixed(2):'']);
+ const url=URL.createObjectURL(new Blob([[headings,...rows].map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='quartz-payments-'+reportYear+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});

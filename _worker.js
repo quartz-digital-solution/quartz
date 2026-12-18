@@ -458,6 +458,20 @@ async function adminApi(req,env,url) {
     await ensureCareers(env);const applicants=await first(db,"SELECT COUNT(*) AS total,SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) AS unread FROM career_applications");
     return reply({ok:true,client_count:clients.length,net_total_paise:clients.reduce((v,c)=>v+c.balance_paise,0),enquiry_count:enquiries.total||0,new_enquiry_count:enquiries.unread||0,application_count:applicants.total||0,new_application_count:applicants.unread||0});
   }
+  if(path==='/api/admin/payments/monthly' && req.method==='GET') {
+    // Same signed client ledger as Net payments. UTC timestamps are grouped by Indian calendar month.
+    const months=await select(db,`SELECT strftime('%Y-%m',paid_at,'+330 minutes') AS month,
+      COALESCE(SUM(CASE WHEN amount_paise>0 THEN amount_paise ELSE 0 END),0) AS received_paise,
+      COALESCE(SUM(CASE WHEN amount_paise<0 THEN -amount_paise ELSE 0 END),0) AS deductions_paise,
+      COALESCE(SUM(amount_paise),0) AS net_paise,
+      COUNT(*) AS entry_count,
+      SUM(CASE WHEN amount_paise>0 THEN 1 ELSE 0 END) AS receipt_count,
+      SUM(CASE WHEN amount_paise<0 THEN 1 ELSE 0 END) AS deduction_count,
+      COUNT(DISTINCT client_id) AS client_count
+      FROM client_payments WHERE voided_at IS NULL
+      GROUP BY month ORDER BY month`);
+    return reply({ok:true,timezone:'Asia/Kolkata',months});
+  }
   if(path==='/api/admin/enquiries' && req.method==='GET') {
     const status=url.searchParams.get('status')==='read'?'read':'new';
     const rows=await select(db,'SELECT id,name,email,phone,project,message,status,created_at,read_at FROM enquiries WHERE status=? ORDER BY created_at DESC LIMIT 1000',status);
